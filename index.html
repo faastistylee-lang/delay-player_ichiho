@@ -1,0 +1,2058 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Delay Player</title>
+  <meta name="theme-color" content="#0c0d10">
+  <style>
+    :root {
+      --bg: #0c0d10;
+      --surface: #232732;
+      --surface-2: #2c313f;
+      --border: #3c4354;
+      --text: #f5f6f8;
+      --text-dim: #a6aebd;
+      --accent: #ff7a18;
+      --accent-glow: rgba(255, 122, 24, 0.28);
+      --cyan: #22d3ee;
+      --danger: #ef4444;
+      --danger-bg: rgba(239, 68, 68, 0.16);
+      --radius: 16px;
+      --radius-sm: 10px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 18px 14px 156px;
+      background:
+        radial-gradient(circle at 50% -12%, #191d26 0%, var(--bg) 55%),
+        var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Hiragino Sans", system-ui, sans-serif;
+      line-height: 1.45;
+      min-height: 100vh;
+    }
+
+    .app {
+      max-width: 520px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 6px 0 4px;
+    }
+
+    .header-mark {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      background: linear-gradient(135deg, var(--accent), #ff9d42);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 0 16px var(--accent-glow);
+    }
+
+    .header-mark svg {
+      width: 14px;
+      height: 14px;
+      fill: #101114;
+    }
+
+    .header h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--text);
+    }
+
+    /* Card */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.42);
+    }
+
+    .card.card-slim {
+      padding: 11px 14px;
+    }
+
+    .section-label {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .section-sub {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+    }
+
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+      align-self: center;
+    }
+
+    .dot.cyan {
+      background: var(--cyan);
+      box-shadow: 0 0 8px var(--cyan);
+    }
+
+    /* Buttons */
+    .btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    button {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      border-radius: var(--radius-sm);
+      padding: 10px 13px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    button:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    button:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    button.btn-sm {
+      padding: 6px 10px;
+      font-size: 12px;
+      border-radius: 8px;
+    }
+
+    button.btn-accent-outline {
+      border-color: rgba(255, 122, 24, 0.65);
+      background: rgba(255, 122, 24, 0.14);
+      color: #ffc18e;
+    }
+
+    button.btn-cyan-outline {
+      border-color: rgba(34, 211, 238, 0.6);
+      background: rgba(34, 211, 238, 0.12);
+      color: #96effc;
+    }
+
+    button.btn-danger-ghost {
+      border-color: transparent;
+      background: transparent;
+      color: #f87171;
+    }
+
+    button.btn-danger-ghost:hover {
+      background: var(--danger-bg);
+    }
+
+    /* File Picker Card */
+    .file-picker {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: border-color 0.15s ease;
+    }
+
+    .file-picker:active {
+      transform: scale(0.985);
+    }
+
+    .file-picker input[type=file] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+
+    .file-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: rgba(255, 122, 24, 0.15);
+      border: 1px solid rgba(255, 122, 24, 0.35);
+      display: grid;
+      place-items: center;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .file-meta {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .file-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .file-sub {
+      font-size: 12px;
+      color: var(--text-dim);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 1px;
+    }
+
+    .file-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .file-actions #restoreLastBtn {
+      flex: 1;
+      text-align: left;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 12px;
+      padding: 8px 11px;
+    }
+
+    .file-actions #clearCacheBtn {
+      font-size: 12px;
+      padding: 8px 11px;
+      color: var(--text-dim);
+    }
+
+    /* Delay Card */
+    .delay-panel {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .delay-readout {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .delay-input-wrap {
+      display: flex;
+      align-items: center;
+      background: #14171f;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 6px 10px;
+      gap: 4px;
+    }
+
+    .delay-input-wrap input[type=number] {
+      width: 54px;
+      background: transparent;
+      border: none;
+      color: var(--accent);
+      font-size: 28px;
+      font-weight: 800;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      outline: none;
+      padding: 0;
+    }
+
+    .delay-unit {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-dim);
+    }
+
+    .toggle-btn {
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--surface-2);
+      color: var(--text-dim);
+      padding: 9px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .toggle-btn.active {
+      background: rgba(239, 68, 68, 0.2);
+      color: #fecaca;
+      border-color: var(--danger);
+      box-shadow: 0 0 14px rgba(239, 68, 68, 0.22);
+    }
+
+    .toggle-btn.ab-active {
+      background: rgba(34, 211, 238, 0.18);
+      color: #a5f3fc;
+      border-color: var(--cyan);
+      box-shadow: 0 0 14px rgba(34, 211, 238, 0.22);
+    }
+
+    /* Speed Card */
+    .speed-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .speed-val {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--cyan);
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type=range] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: #3d4456;
+      outline: none;
+      margin: 6px 0 12px;
+    }
+
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid #fff;
+      box-shadow: 0 0 12px var(--accent-glow);
+      cursor: pointer;
+    }
+
+    input[type=range]::-moz-range-thumb {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid #fff;
+      box-shadow: 0 0 12px var(--accent-glow);
+      cursor: pointer;
+    }
+
+    /* Checkboxes */
+    .check-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--text);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .check-pill input[type=checkbox] {
+      accent-color: var(--accent);
+      width: 15px;
+      height: 15px;
+      margin: 0;
+    }
+
+    /* Inputs */
+    input[type=text],
+    .region-edit input[type=number] {
+      background: #14171f;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 9px;
+      padding: 9px 11px;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    input[type=text]:focus,
+    .region-edit input[type=number]:focus {
+      border-color: var(--cyan);
+    }
+
+    input[type=text] {
+      flex: 1;
+      min-width: 150px;
+    }
+
+    /* Regions */
+    .ab-set-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    /* Slim Repeat Card */
+    .repeat-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .repeat-head .section-label {
+      margin-bottom: 0;
+    }
+
+    .repeat-hint {
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .repeat-strip {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .repeat-inline {
+      flex: 1 1 140px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 5px 8px;
+      border-radius: 9px;
+      background: #14171f;
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-dim);
+    }
+
+    .repeat-inline-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .repeat-inline input[type=number] {
+      width: 52px;
+      background: transparent;
+      border: none;
+      padding: 0;
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+      outline: none;
+    }
+
+    .repeat-unit {
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    /* Practice Goal Card */
+    .goal-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .goal-count {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .goal-count span {
+      color: var(--accent);
+    }
+
+    .goal-bar {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: #14171f;
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    .goal-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--cyan));
+      transition: width 0.25s ease;
+    }
+
+    .goal-settings {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .goal-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 7px 9px;
+      border-radius: 9px;
+      background: #14171f;
+      border: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .goal-field input[type=number],
+    .goal-field input[type=date] {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      outline: none;
+      padding: 0;
+      color-scheme: dark;
+    }
+
+    .goal-pace-box {
+      margin-top: 9px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(34, 211, 238, 0.08);
+      border: 1px solid rgba(34, 211, 238, 0.28);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .goal-pace-main {
+      font-size: 13px;
+      font-weight: 800;
+      color: #a5f3fc;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .goal-pace-sub {
+      font-size: 11px;
+      color: var(--text-dim);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .goal-milestones {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 9px;
+    }
+
+    .milestone-chip {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #14171f;
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .milestone-chip.reached {
+      background: rgba(34, 211, 238, 0.16);
+      border-color: var(--cyan);
+      color: #a5f3fc;
+    }
+
+    .goal-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+
+    .region-list {
+      margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .region-item {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      padding: 11px;
+      border-radius: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+
+    .region-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .region-radio-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      min-width: 0;
+    }
+
+    .region-radio-wrap input[type=radio] {
+      accent-color: var(--accent);
+      width: 16px;
+      height: 16px;
+      margin: 0;
+      flex-shrink: 0;
+    }
+
+    .region-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .region-meta strong {
+      font-size: 14px;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .region-edit {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      padding-left: 26px;
+    }
+
+    .region-edit label {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      color: var(--text-dim);
+    }
+
+    .region-edit input[type=number] {
+      width: 68px;
+      padding: 5px 6px;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+    }
+
+    .mono {
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      color: var(--text-dim);
+    }
+
+    /* Fixed Bottom Transport + Status Bar */
+    .transport-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 9px 14px calc(11px + env(safe-area-inset-bottom));
+      background: rgba(16, 18, 24, 0.94);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-top: 1px solid var(--border);
+      z-index: 20;
+    }
+
+    .transport-shell {
+      max-width: 520px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .bar-status-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .yoyo-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: #080a0e;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      flex-shrink: 0;
+      opacity: 0.45;
+      transition: opacity 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .yoyo-icon.is-playing {
+      opacity: 1;
+      border-color: rgba(34, 211, 238, 0.55);
+      box-shadow: 0 0 12px rgba(34, 211, 238, 0.2);
+    }
+
+    .yoyo-icon svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .yoyo-spin-front {
+      animation: yoyoSpin 0.55s linear infinite;
+      animation-play-state: paused;
+    }
+
+    .yoyo-spin-back {
+      animation: yoyoSpin 0.85s linear infinite;
+      animation-play-state: paused;
+    }
+
+    .yoyo-icon.is-playing .yoyo-spin-front,
+    .yoyo-icon.is-playing .yoyo-spin-back {
+      animation-play-state: running;
+    }
+
+    @keyframes yoyoSpin {
+      from { transform: rotate(0deg); }
+      to   { transform: rotate(360deg); }
+    }
+
+    .bar-status {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 0 2px;
+    }
+
+    .bar-status-main {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    #status {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .pos-group {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .bar-status-sub {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    #posInfo {
+      color: var(--cyan);
+      font-weight: 700;
+    }
+
+    #remainInfo {
+      font-size: 11px;
+      color: var(--text-dim);
+      opacity: 0.85;
+    }
+
+    .transport-inner {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr 0.75fr;
+      gap: 8px;
+    }
+
+    .transport-inner button {
+      padding: 13px 10px;
+      font-size: 14px;
+      font-weight: 700;
+      border-radius: 14px;
+    }
+
+    #playBtn {
+      background: linear-gradient(135deg, var(--accent), #f06200);
+      border-color: #ff9442;
+      color: #fff;
+      box-shadow: 0 4px 20px var(--accent-glow);
+    }
+
+    #pauseBtn {
+      background: var(--surface-2);
+      border-color: #4b5469;
+      color: var(--text);
+    }
+
+    #stopBtn {
+      background: #1b1f29;
+      border-color: var(--border);
+      color: var(--text-dim);
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="header">
+      <div class="header-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M5 10h2v4H5v-4zm4-4h2v12H9V6zm4 2h2v8h-2V8zm4-5h2v18h-2V3z"/></svg>
+      </div>
+      <h1>Delay Player</h1>
+    </header>
+
+    <!-- File Loader Card -->
+    <section class="card">
+      <label class="file-picker" for="fileInput">
+        <div class="file-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+        </div>
+        <div class="file-meta">
+          <div class="file-title">音源ファイルを選択</div>
+          <div id="fileNameLabel" class="file-sub">MP3 / M4A / WAV などをタップして読込</div>
+        </div>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+        <input id="fileInput" type="file">
+      </label>
+
+      <div class="file-actions">
+        <button id="restoreLastBtn" type="button" disabled>前回の曲を復元: なし</button>
+        <button id="clearCacheBtn" type="button">キャッシュ削除</button>
+      </div>
+    </section>
+
+    <!-- Delay Card -->
+    <section class="card">
+      <div class="section-label"><span class="dot"></span>遅延秒数 <span class="section-sub">delay seconds · 0–10s</span></div>
+      <div class="delay-panel">
+        <div class="delay-readout">
+          <div class="delay-input-wrap">
+            <input id="delaySec" type="number" min="0" max="10" step="1" value="5" aria-label="遅延秒数">
+            <span class="delay-unit">秒</span>
+          </div>
+        </div>
+        <button id="bypassDelayBtn" type="button" class="toggle-btn" aria-pressed="false">全遅延解除: OFF</button>
+      </div>
+    </section>
+
+    <!-- Speed Card -->
+    <section class="card">
+      <div class="speed-top">
+        <div class="section-label" style="margin:0"><span class="dot cyan"></span>再生速度 <span class="section-sub">playback speed</span></div>
+        <span id="speedLabel" class="speed-val">1.00x</span>
+      </div>
+      <input id="speedRate" type="range" min="0.5" max="1.5" step="0.05" value="1.0" aria-label="再生速度">
+      <div class="btns">
+        <button id="resetSpeedBtn" type="button" class="btn-sm">1.00xに戻す</button>
+        <label class="check-pill"><input id="preservePitch" type="checkbox" checked> ピッチ維持</label>
+      </div>
+    </section>
+
+    <!-- A-B Loop Card -->
+    <section class="card">
+      <div class="section-label"><span class="dot"></span>A-Bループ区間 <span class="section-sub">a-b loop regions</span></div>
+      <div class="ab-set-grid">
+        <button id="setInBtn" type="button" class="btn-accent-outline">[ A ] In設定</button>
+        <button id="setOutBtn" type="button" class="btn-cyan-outline">[ B ] Out設定</button>
+      </div>
+
+      <div id="draftInfo" class="mono" style="margin-top:8px">仮 In: - / Out: -</div>
+
+      <div class="btns" style="margin-top:10px">
+        <input id="regionName" type="text" placeholder="区間名（例: サビ / イントロ）">
+        <button id="addRegionBtn" type="button">区間を保存</button>
+      </div>
+
+      <div class="btns" style="margin-top:10px">
+        <button id="abLoopBtn" type="button" class="toggle-btn" aria-pressed="false">ABループ: OFF</button>
+      </div>
+
+      <div id="regionList" class="region-list"></div>
+    </section>
+
+    <!-- Separate Slim Repeat Card -->
+    <section class="card card-slim" aria-label="リピート設定">
+      <div class="repeat-head">
+        <div class="section-label"><span class="dot cyan"></span>リピート設定 <span class="section-sub">repeat</span></div>
+        <span class="repeat-hint">0 = なし</span>
+      </div>
+      <div class="repeat-strip">
+        <label class="repeat-inline">
+          <span>回数</span>
+          <span class="repeat-inline-box">
+            <input id="repeatCount" type="number" min="0" max="99" step="1" value="0">
+            <span class="repeat-unit">回</span>
+          </span>
+        </label>
+        <label class="repeat-inline">
+          <span>次までの間隔</span>
+          <span class="repeat-inline-box">
+            <input id="repeatIntervalSec" type="number" min="0" max="60" step="0.5" value="0">
+            <span class="repeat-unit">秒</span>
+          </span>
+        </label>
+      </div>
+    </section>
+
+    <!-- Practice Goal Card -->
+    <section class="card card-slim" aria-label="練習カウント">
+      <div class="goal-top">
+        <div class="section-label" style="margin:0"><span class="dot"></span>曲完走カウント <span class="section-sub">goal tracker</span></div>
+        <div class="goal-count"><span id="goalCount">0</span> / <span id="goalTargetLabel">1500</span>回</div>
+      </div>
+      <div class="goal-bar" role="progressbar" aria-valuemin="0" aria-valuemax="1500" aria-valuenow="0">
+        <div id="goalBarFill" class="goal-bar-fill"></div>
+      </div>
+
+      <div class="goal-settings">
+        <label class="goal-field">
+          <span>目標回数</span>
+          <input id="goalTargetInput" type="number" min="1" max="100000" step="1" value="1500">
+        </label>
+        <label class="goal-field">
+          <span>目標達成日</span>
+          <input id="goalDeadlineInput" type="date">
+        </label>
+      </div>
+
+      <div class="goal-pace-box">
+        <span id="goalPaceMain" class="goal-pace-main">達成日を設定してください</span>
+        <span id="goalPaceSub" class="goal-pace-sub">基準日: -</span>
+      </div>
+
+      <div class="goal-footer">
+        <span id="goalMeta" class="mono">達成率 0.0% · 今日 0回</span>
+        <div class="btns">
+          <button id="goalPlusBtn" type="button" class="btn-sm">+1</button>
+          <button id="goalUndoBtn" type="button" class="btn-sm" disabled>Undo</button>
+          <button id="goalResetBtn" type="button" class="btn-sm btn-danger-ghost">リセット</button>
+        </div>
+      </div>
+      <div id="goalMilestones" class="goal-milestones"></div>
+    </section>
+  </main>
+
+  <!-- Fixed Transport + Status Bar -->
+  <nav class="transport-bar" aria-label="再生コントロールと再生状況">
+    <div class="transport-shell">
+      <div class="bar-status-row">
+        <div id="yoyoIcon" class="yoyo-icon" aria-hidden="true">
+          <svg viewBox="0 0 64 64">
+            <defs>
+              <linearGradient id="backRimGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#94a3b8" stop-opacity="0.72"/>
+                <stop offset="100%" stop-color="#1e293b" stop-opacity="0.9"/>
+              </linearGradient>
+              <linearGradient id="frontRimGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.96"/>
+                <stop offset="52%" stop-color="#cbd5e1" stop-opacity="0.78"/>
+                <stop offset="100%" stop-color="#22d3ee" stop-opacity="0.82"/>
+              </linearGradient>
+              <radialGradient id="cupFaceGrad" cx="35%" cy="30%" r="70%">
+                <stop offset="0%" stop-color="#334155"/>
+                <stop offset="55%" stop-color="#111622"/>
+                <stop offset="100%" stop-color="#07090d"/>
+              </radialGradient>
+            </defs>
+
+            <line x1="36" y1="0" x2="36" y2="27" stroke="#e5e7eb" stroke-width="1.5" stroke-dasharray="2 1.2" opacity="0.82"/>
+
+            <g class="yoyo-spin-back" style="transform-origin: 40px 30px;">
+              <circle cx="40" cy="30" r="16.5" fill="#0f172a" stroke="url(#backRimGrad)" stroke-width="3.4"/>
+              <circle cx="40" cy="30" r="11.5" fill="none" stroke="rgba(148,163,184,0.28)" stroke-width="1.1" stroke-dasharray="6 5"/>
+              <path d="M40 15 A15 15 0 0 1 54 27" fill="none" stroke="#ff7a18" stroke-width="1.8" stroke-linecap="round" opacity="0.65"/>
+            </g>
+
+            <path d="M31 23 L43 20 L47 41 L35 45 Z" fill="#1e293b" opacity="0.85"/>
+            <line x1="33" y1="26" x2="43" y2="24" stroke="#94a3b8" stroke-width="2.2" opacity="0.7"/>
+            <line x1="35" y1="42" x2="45" y2="39" stroke="#475569" stroke-width="2.2" opacity="0.7"/>
+
+            <g class="yoyo-spin-front" style="transform-origin: 26px 37px;">
+              <circle cx="26" cy="37" r="17.5" fill="url(#cupFaceGrad)" stroke="url(#frontRimGrad)" stroke-width="3.6"/>
+              <circle cx="26" cy="37" r="12.5" fill="none" stroke="rgba(255,255,255,0.24)" stroke-width="1.1" stroke-dasharray="7 5"/>
+              <path d="M26 20.5 A16.5 16.5 0 0 1 41.8 33.5" fill="none" stroke="#ff7a18" stroke-width="2.4" stroke-linecap="round"/>
+              <path d="M26 53.5 A16.5 16.5 0 0 1 10.2 40.5" fill="none" stroke="#ffffff" stroke-width="1.9" stroke-linecap="round" opacity="0.85"/>
+              <circle cx="26" cy="37" r="5.2" fill="#0d1118" stroke="#e2e8f0" stroke-width="1.5"/>
+              <circle cx="26" cy="37" r="1.9" fill="#22d3ee"/>
+            </g>
+          </svg>
+        </div>
+        <div class="bar-status">
+          <div class="bar-status-main">
+            <span id="status">待機中</span>
+            <span class="pos-group">
+              <span id="posInfo" class="mono">現在位置: 0.0s</span>
+              <span id="remainInfo" class="mono">残り -.-s</span>
+            </span>
+          </div>
+          <div class="bar-status-sub">
+            <span id="rateInfo" class="mono">実効rate: -</span>
+            <span id="loopInfo" class="mono">ループ: -</span>
+          </div>
+        </div>
+      </div>
+      <div class="transport-inner">
+        <button id="playBtn" type="button">遅延再生</button>
+        <button id="pauseBtn" type="button">一時停止 / 再開</button>
+        <button id="stopBtn" type="button">停止</button>
+      </div>
+    </div>
+  </nav>
+
+  <script>
+    const audio = new Audio();
+    const $ = id => document.getElementById(id);
+    const yoyoIcon = $("yoyoIcon");
+    const yoyoSpinFront = yoyoIcon.querySelector(".yoyo-spin-front");
+    const yoyoSpinBack = yoyoIcon.querySelector(".yoyo-spin-back");
+
+    const DB_NAME = "delay_player_db";
+    const STORE_NAME = "tracks";
+    const LAST_KEY = "last_track";
+    const REGION_STORAGE_PREFIX = "delay_player_regions_";
+    const GOAL_STORAGE_KEY = "delay_player_goal_v2";
+    const LEGACY_GOAL_STORAGE_KEY = "delay_player_goal_1500_v1";
+    const DEFAULT_GOAL_TARGET = 1500;
+
+    let url = null;
+    let timer = null;
+    let remainingDelay = 0;
+    let pausedDuringCountdown = false;
+    let isWaitingDelay = false;
+    let onDelayComplete = null;
+    let delayBypassed = false;
+    let abLoopEnabled = false;
+
+    let intervalTimer = null;
+    let remainingIntervalSec = 0;
+    let isWaitingInterval = false;
+    let pausedDuringInterval = false;
+    let onIntervalComplete = null;
+    let isLoopTransitioning = false;
+    let completedLoopTurns = 0;
+
+    let currentTrackKey = null;
+    let cachedLastTrack = null;
+
+    let draftIn = null;
+    let draftOut = null;
+    let regions = [];
+    let activeRegionId = null;
+
+    let goalState = {
+      total: 0,
+      target: DEFAULT_GOAL_TARGET,
+      deadlineDate: "",
+      baselineDate: "",
+      daily: {},
+      lastDelta: 0,
+      lastDate: null
+    };
+
+    function getTodayKey() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, "0");
+      const d = String(now.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function parseDateKeyLocal(key) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(key || "")) return null;
+      const [y, m, d] = key.split("-").map(Number);
+      const dt = new Date(y, m - 1, d);
+      if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return null;
+      return dt;
+    }
+
+    function diffDaysLocal(fromKey, toKey) {
+      const a = parseDateKeyLocal(fromKey);
+      const b = parseDateKeyLocal(toKey);
+      if (!a || !b) return null;
+      return Math.round((b.getTime() - a.getTime()) / 86400000);
+    }
+
+    function clampGoalTarget(v) {
+      const n = Number(v);
+      if (!Number.isFinite(n)) return DEFAULT_GOAL_TARGET;
+      return Math.min(100000, Math.max(1, Math.round(n)));
+    }
+
+    function loadGoalState() {
+      try {
+        const raw = localStorage.getItem(GOAL_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          goalState = {
+            total: Math.max(0, Number(parsed.total) || 0),
+            target: clampGoalTarget(parsed.target),
+            deadlineDate: typeof parsed.deadlineDate === "string" ? parsed.deadlineDate : "",
+            baselineDate: typeof parsed.baselineDate === "string" ? parsed.baselineDate : "",
+            daily: (parsed.daily && typeof parsed.daily === "object") ? parsed.daily : {},
+            lastDelta: 0,
+            lastDate: null
+          };
+          return;
+        }
+        const legacyRaw = localStorage.getItem(LEGACY_GOAL_STORAGE_KEY);
+        if (legacyRaw) {
+          const legacy = JSON.parse(legacyRaw);
+          goalState.total = Math.max(0, Number(legacy.total) || 0);
+          goalState.daily = (legacy.daily && typeof legacy.daily === "object") ? legacy.daily : {};
+        }
+      } catch (e) {
+        console.warn("Goal load failed:", e);
+      }
+    }
+
+    function saveGoalState() {
+      try {
+        localStorage.setItem(GOAL_STORAGE_KEY, JSON.stringify({
+          total: goalState.total,
+          target: goalState.target,
+          deadlineDate: goalState.deadlineDate,
+          baselineDate: goalState.baselineDate,
+          daily: goalState.daily
+        }));
+      } catch (e) {
+        console.warn("Goal save failed:", e);
+      }
+    }
+
+    function buildMilestones(target) {
+      const candidates = [100, 300, 500, 1000, 1500, 3000, 5000]
+        .filter(m => m < target);
+      candidates.push(target);
+      return Array.from(new Set(candidates)).slice(-6);
+    }
+
+    function renderGoal() {
+      const today = getTodayKey();
+      const todayCount = Number(goalState.daily[today] || 0);
+      const target = clampGoalTarget(goalState.target);
+      const pct = Math.min(100, (goalState.total / target) * 100);
+      const remCount = Math.max(0, target - goalState.total);
+
+      $("goalCount").textContent = String(goalState.total);
+      $("goalTargetLabel").textContent = String(target);
+      $("goalTargetInput").value = String(target);
+      $("goalDeadlineInput").value = goalState.deadlineDate || "";
+
+      const bar = $("goalBarFill").parentElement;
+      bar.setAttribute("aria-valuemax", String(target));
+      bar.setAttribute("aria-valuenow", String(Math.min(target, goalState.total)));
+      $("goalBarFill").style.width = pct.toFixed(1) + "%";
+
+      $("goalMeta").textContent = `達成率 ${pct.toFixed(1)}% · 今日 ${todayCount}回`;
+      $("goalUndoBtn").disabled = goalState.lastDelta === 0;
+
+      const paceMain = $("goalPaceMain");
+      const paceSub = $("goalPaceSub");
+      const baseText = goalState.baselineDate ? `基準日: ${goalState.baselineDate}` : "基準日: 未設定";
+
+      if (remCount === 0) {
+        paceMain.textContent = "目標達成済み！";
+        paceSub.textContent = `${baseText} · 残り 0回`;
+      } else if (!goalState.deadlineDate) {
+        paceMain.textContent = `残り ${remCount}回（達成日を設定してください）`;
+        paceSub.textContent = baseText;
+      } else {
+        const daysLeft = diffDaysLocal(today, goalState.deadlineDate);
+        if (daysLeft === null) {
+          paceMain.textContent = "達成日が不正です";
+          paceSub.textContent = baseText;
+        } else if (daysLeft < 0) {
+          paceMain.textContent = `期限切れ（${Math.abs(daysLeft)}日超過 · 残り ${remCount}回）`;
+          paceSub.textContent = baseText;
+        } else if (daysLeft === 0) {
+          paceMain.textContent = `1日あたり ${remCount}回（今日が達成日）`;
+          paceSub.textContent = baseText;
+        } else {
+          const perDay = Math.ceil(remCount / daysLeft);
+          paceMain.textContent = `1日あたり ${perDay}回`;
+          paceSub.textContent = `${baseText} · 残り ${daysLeft}日（${remCount}回）`;
+        }
+      }
+
+      const wrap = $("goalMilestones");
+      wrap.innerHTML = "";
+      buildMilestones(target).forEach(m => {
+        const chip = document.createElement("span");
+        chip.className = "milestone-chip" + (goalState.total >= m ? " reached" : "");
+        chip.textContent = `${m}回`;
+        wrap.appendChild(chip);
+      });
+    }
+
+    function addGoalCount(delta, reason = "") {
+      const today = getTodayKey();
+      const prevTotal = goalState.total;
+      const nextTotal = Math.max(0, prevTotal + delta);
+      const actualDelta = nextTotal - prevTotal;
+      if (actualDelta === 0) return;
+
+      goalState.total = nextTotal;
+      goalState.daily[today] = Math.max(0, (Number(goalState.daily[today]) || 0) + actualDelta);
+      goalState.lastDelta = actualDelta;
+      goalState.lastDate = today;
+      saveGoalState();
+      renderGoal();
+
+      const target = clampGoalTarget(goalState.target);
+      const crossed = buildMilestones(target).find(m => prevTotal < m && nextTotal >= m);
+      if (crossed) {
+        $("status").textContent = `マイルストーン達成！${crossed}回突破（累計 ${nextTotal}回）`;
+      } else if (reason) {
+        $("status").textContent = `${reason}（累計 ${nextTotal} / ${target}回）`;
+      }
+    }
+
+    function syncYoyoIcon(playing) {
+      yoyoIcon.classList.toggle("is-playing", playing);
+    }
+
+    function updateYoyoSpinSpeed(rate) {
+      const safeRate = Math.max(0.5, Math.min(1.5, Number.isFinite(rate) ? rate : 1.0));
+      yoyoSpinFront.style.animationDuration = (0.55 / safeRate).toFixed(3) + "s";
+      yoyoSpinBack.style.animationDuration = (0.85 / safeRate).toFixed(3) + "s";
+    }
+
+    function openDb() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) {
+            db.createObjectStore(STORE_NAME);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function saveTrackToDb(record) {
+      try {
+        const db = await openDb();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, "readwrite");
+          tx.objectStore(STORE_NAME).put(record, LAST_KEY);
+          tx.oncomplete = resolve;
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch (e) {
+        console.warn("IndexedDB save failed:", e);
+      }
+    }
+
+    async function loadTrackFromDb() {
+      try {
+        const db = await openDb();
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, "readonly");
+          const req = tx.objectStore(STORE_NAME).get(LAST_KEY);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => reject(req.error);
+        });
+      } catch (e) {
+        console.warn("IndexedDB load failed:", e);
+        return null;
+      }
+    }
+
+    async function clearTrackFromDb() {
+      try {
+        const db = await openDb();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, "readwrite");
+          tx.objectStore(STORE_NAME).delete(LAST_KEY);
+          tx.oncomplete = resolve;
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch (e) {
+        console.warn("IndexedDB clear failed:", e);
+      }
+    }
+
+    function saveRegionsForTrack() {
+      if (!currentTrackKey) return;
+      try {
+        localStorage.setItem(
+          REGION_STORAGE_PREFIX + currentTrackKey,
+          JSON.stringify({ regions, activeRegionId })
+        );
+      } catch (e) {
+        console.warn("localStorage save failed:", e);
+      }
+    }
+
+    function loadRegionsForTrack(key) {
+      regions = [];
+      activeRegionId = null;
+      if (!key) {
+        renderRegions();
+        return;
+      }
+      try {
+        const raw = localStorage.getItem(REGION_STORAGE_PREFIX + key);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.regions)) {
+            regions = parsed.regions;
+            activeRegionId = parsed.activeRegionId ?? (regions[0]?.id ?? null);
+          }
+        }
+      } catch (e) {
+        console.warn("localStorage load failed:", e);
+      }
+      renderRegions();
+    }
+
+    function updateRestoreButton() {
+      const btn = $("restoreLastBtn");
+      if (cachedLastTrack && cachedLastTrack.blob) {
+        btn.disabled = false;
+        btn.textContent = `前回の曲を復元: ${cachedLastTrack.name}`;
+      } else {
+        btn.disabled = true;
+        btn.textContent = "前回の曲を復元: なし";
+      }
+    }
+
+    function loadAudioBlob(name, size, blob, isRestored = false) {
+      if (url) URL.revokeObjectURL(url);
+      url = URL.createObjectURL(blob);
+      audio.src = url;
+      audio.load();
+      currentTrackKey = `${name}_${size}`;
+      draftIn = null;
+      draftOut = null;
+      completedLoopTurns = 0;
+      resetLoopTransitionState();
+      syncYoyoIcon(false);
+      updateDraftInfo();
+      updateLoopInfo();
+      loadRegionsForTrack(currentTrackKey);
+      $("fileNameLabel").textContent = name;
+      $("remainInfo").textContent = "残り -.-s";
+      $("status").textContent = (isRestored ? "復元完了: " : "読込完了: ") + name;
+    }
+
+    function clampDelay(v) {
+      const n = Number(v);
+      if (!Number.isFinite(n)) return 0;
+      return Math.min(10, Math.max(0, Math.round(n)));
+    }
+
+    function clampRepeatCount(v) {
+      const n = Number(v);
+      if (!Number.isFinite(n)) return 0;
+      return Math.min(99, Math.max(0, Math.round(n)));
+    }
+
+    function clampIntervalSec(v) {
+      const n = Number(v);
+      if (!Number.isFinite(n)) return 0;
+      return Math.min(60, Math.max(0, Math.round(n * 10) / 10));
+    }
+
+    function roundTenths(v) {
+      return Math.round(v * 10) / 10;
+    }
+
+    function getActiveRegion() {
+      return regions.find(r => r.id === activeRegionId) || null;
+    }
+
+    function updateLoopInfo() {
+      const limit = clampRepeatCount($("repeatCount").value);
+      const interval = clampIntervalSec($("repeatIntervalSec").value);
+      const intervalText = interval > 0 ? ` / 間隔 ${interval.toFixed(1)}s` : "";
+      const modeLabel = abLoopEnabled ? "ABループ" : "曲リピート";
+      if (limit === 0) {
+        $("loopInfo").textContent = `${modeLabel}: なし`;
+      } else {
+        $("loopInfo").textContent = `${modeLabel}: ${completedLoopTurns}/${limit}回${intervalText}`;
+      }
+    }
+
+    function updateBypassButton() {
+      const btn = $("bypassDelayBtn");
+      btn.classList.toggle("active", delayBypassed);
+      btn.setAttribute("aria-pressed", String(delayBypassed));
+      btn.textContent = delayBypassed ? "全遅延解除: ON" : "全遅延解除: OFF";
+      $("playBtn").textContent = delayBypassed ? "再生（遅延なし）" : "遅延再生";
+    }
+
+    function updateAbLoopButton() {
+      const btn = $("abLoopBtn");
+      btn.classList.toggle("ab-active", abLoopEnabled);
+      btn.setAttribute("aria-pressed", String(abLoopEnabled));
+      btn.textContent = abLoopEnabled ? "ABループ: ON" : "ABループ: OFF";
+    }
+
+    function applySpeed() {
+      const raw = Number($("speedRate").value);
+      const r = Math.min(1.5, Math.max(0.5, Number.isFinite(raw) ? raw : 1.0));
+      $("speedRate").value = r.toFixed(2);
+      $("speedLabel").textContent = r.toFixed(2) + "x";
+      audio.playbackRate = r;
+      const p = $("preservePitch").checked;
+      if ("preservesPitch" in audio) audio.preservesPitch = p;
+      if ("mozPreservesPitch" in audio) audio.mozPreservesPitch = p;
+      if ("webkitPreservesPitch" in audio) audio.webkitPreservesPitch = p;
+      updateYoyoSpinSpeed(r);
+      $("rateInfo").textContent = "実効rate: " + audio.playbackRate;
+    }
+
+    function updateDraftInfo() {
+      const i = draftIn === null ? "-" : draftIn.toFixed(1) + "s";
+      const o = draftOut === null ? "-" : draftOut.toFixed(1) + "s";
+      $("draftInfo").textContent = `仮 In: ${i} / Out: ${o}`;
+    }
+
+    function applyRegionRangeEdit(region, rawIn, rawOut, labelText) {
+      const nextIn = Number(rawIn);
+      const nextOut = Number(rawOut);
+      if (!Number.isFinite(nextIn) || !Number.isFinite(nextOut) || nextIn < 0 || nextOut <= nextIn) {
+        $("status").textContent = "Inは0以上、OutはInより大きい秒数を指定してください";
+        renderRegions();
+        return;
+      }
+      if (Number.isFinite(audio.duration) && audio.duration > 0 && nextOut > audio.duration) {
+        $("status").textContent = `Outは曲長（${audio.duration.toFixed(1)}s）以下にしてください`;
+        renderRegions();
+        return;
+      }
+      region.inSec = roundTenths(nextIn);
+      region.outSec = roundTenths(nextOut);
+      saveRegionsForTrack();
+      renderRegions();
+      $("status").textContent = `${labelText}を更新: ${region.inSec.toFixed(1)}s 〜 ${region.outSec.toFixed(1)}s`;
+    }
+
+    function renderRegions() {
+      const list = $("regionList");
+      if (regions.length === 0) {
+        list.innerHTML = '<div class="mono" style="padding:4px 2px">保存済み区間なし</div>';
+        return;
+      }
+      list.innerHTML = "";
+      regions.forEach((r, idx) => {
+        const labelText = r.name || `区間${idx + 1}`;
+        const row = document.createElement("div");
+        row.className = "region-item";
+
+        const top = document.createElement("div");
+        top.className = "region-top";
+
+        const left = document.createElement("label");
+        left.className = "region-radio-wrap";
+
+        const radio = document.createElement("input");
+        radio.type = "radio";
+        radio.name = "activeRegion";
+        radio.checked = r.id === activeRegionId;
+        radio.onchange = () => {
+          activeRegionId = r.id;
+          saveRegionsForTrack();
+        };
+
+        const meta = document.createElement("span");
+        meta.className = "region-meta";
+        const title = document.createElement("strong");
+        title.textContent = labelText;
+        const range = document.createElement("span");
+        range.className = "mono";
+        range.textContent = `${r.inSec.toFixed(1)}s - ${r.outSec.toFixed(1)}s`;
+        meta.appendChild(title);
+        meta.appendChild(range);
+
+        left.appendChild(radio);
+        left.appendChild(meta);
+
+        const actions = document.createElement("div");
+        actions.className = "btns";
+
+        const rename = document.createElement("button");
+        rename.type = "button";
+        rename.className = "btn-sm";
+        rename.textContent = "名前変更";
+        rename.onclick = () => {
+          const nextName = window.prompt("区間名を入力してください", labelText);
+          if (nextName === null) return;
+          r.name = nextName.trim() || `区間${idx + 1}`;
+          saveRegionsForTrack();
+          renderRegions();
+        };
+
+        const del = document.createElement("button");
+        del.type = "button";
+        del.className = "btn-sm btn-danger-ghost";
+        del.textContent = "削除";
+        del.onclick = () => {
+          regions = regions.filter(item => item.id !== r.id);
+          if (activeRegionId === r.id) activeRegionId = regions[0]?.id ?? null;
+          saveRegionsForTrack();
+          renderRegions();
+        };
+
+        actions.appendChild(rename);
+        actions.appendChild(del);
+
+        top.appendChild(left);
+        top.appendChild(actions);
+
+        const edit = document.createElement("div");
+        edit.className = "region-edit";
+
+        const inLabel = document.createElement("label");
+        inLabel.textContent = "In(s)";
+        const inInput = document.createElement("input");
+        inInput.type = "number";
+        inInput.step = "0.1";
+        inInput.min = "0";
+        inInput.value = r.inSec.toFixed(1);
+        inLabel.appendChild(inInput);
+
+        const outLabel = document.createElement("label");
+        outLabel.textContent = "Out(s)";
+        const outInput = document.createElement("input");
+        outInput.type = "number";
+        outInput.step = "0.1";
+        outInput.min = "0";
+        outInput.value = r.outSec.toFixed(1);
+        outLabel.appendChild(outInput);
+
+        const commitEdit = () => applyRegionRangeEdit(r, inInput.value, outInput.value, labelText);
+        inInput.onchange = commitEdit;
+        outInput.onchange = commitEdit;
+
+        const nowToInBtn = document.createElement("button");
+        nowToInBtn.type = "button";
+        nowToInBtn.className = "btn-sm";
+        nowToInBtn.textContent = "現→In";
+        nowToInBtn.onclick = () => applyRegionRangeEdit(r, audio.currentTime, r.outSec, labelText);
+
+        const nowToOutBtn = document.createElement("button");
+        nowToOutBtn.type = "button";
+        nowToOutBtn.className = "btn-sm";
+        nowToOutBtn.textContent = "現→Out";
+        nowToOutBtn.onclick = () => applyRegionRangeEdit(r, r.inSec, audio.currentTime, labelText);
+
+        edit.appendChild(inLabel);
+        edit.appendChild(outLabel);
+        edit.appendChild(nowToInBtn);
+        edit.appendChild(nowToOutBtn);
+
+        row.appendChild(top);
+        row.appendChild(edit);
+        list.appendChild(row);
+      });
+    }
+
+    function clearDelayTimer() {
+      clearInterval(timer);
+      timer = null;
+      isWaitingDelay = false;
+    }
+
+    function clearIntervalTimer() {
+      clearInterval(intervalTimer);
+      intervalTimer = null;
+      isWaitingInterval = false;
+    }
+
+    function resetLoopTransitionState() {
+      clearDelayTimer();
+      clearIntervalTimer();
+      pausedDuringCountdown = false;
+      pausedDuringInterval = false;
+      onDelayComplete = null;
+      onIntervalComplete = null;
+      isLoopTransitioning = false;
+    }
+
+    function startIntervalWait(seconds, callback) {
+      clearIntervalTimer();
+      pausedDuringInterval = false;
+      onIntervalComplete = callback;
+      const sec = clampIntervalSec(seconds);
+      $("repeatIntervalSec").value = String(sec);
+
+      if (sec <= 0) {
+        callback();
+        return;
+      }
+
+      remainingIntervalSec = sec;
+      isWaitingInterval = true;
+      $("status").textContent = `次ループまで ${remainingIntervalSec.toFixed(1)} 秒...`;
+
+      const step = 0.1;
+      intervalTimer = setInterval(() => {
+        remainingIntervalSec = Math.max(0, Math.round((remainingIntervalSec - step) * 10) / 10);
+        if (remainingIntervalSec > 0) {
+          $("status").textContent = `次ループまで ${remainingIntervalSec.toFixed(1)} 秒...`;
+        } else {
+          clearIntervalTimer();
+          const cb = onIntervalComplete;
+          onIntervalComplete = null;
+          if (cb) cb();
+        }
+      }, 100);
+    }
+
+    function startDelay(seconds, callback) {
+      clearDelayTimer();
+      pausedDuringCountdown = false;
+      onDelayComplete = callback;
+      const sec = clampDelay(seconds);
+      $("delaySec").value = String(sec);
+
+      if (delayBypassed || sec === 0) {
+        $("status").textContent = delayBypassed ? "再生中（全遅延解除中）" : "再生中（遅延0秒）";
+        callback();
+        return;
+      }
+
+      remainingDelay = sec;
+      isWaitingDelay = true;
+      syncYoyoIcon(false);
+      $("status").textContent = `あと ${remainingDelay} 秒...`;
+
+      timer = setInterval(() => {
+        remainingDelay -= 1;
+        if (remainingDelay > 0) {
+          $("status").textContent = `あと ${remainingDelay} 秒...`;
+        } else {
+          clearDelayTimer();
+          $("status").textContent = "再生中";
+          const cb = onDelayComplete;
+          onDelayComplete = null;
+          if (cb) cb();
+        }
+      }, 1000);
+    }
+
+    function triggerRepeatTurn(targetSec, stopAtEndSec) {
+      if (isLoopTransitioning) return;
+
+      const limit = clampRepeatCount($("repeatCount").value);
+      if (limit <= 0) {
+        audio.pause();
+        syncYoyoIcon(false);
+        if (Number.isFinite(stopAtEndSec)) audio.currentTime = stopAtEndSec;
+        $("status").textContent = "再生終了（リピートなし）";
+        return;
+      }
+
+      completedLoopTurns += 1;
+      updateLoopInfo();
+
+      if (completedLoopTurns >= limit) {
+        audio.pause();
+        syncYoyoIcon(false);
+        if (Number.isFinite(stopAtEndSec)) audio.currentTime = stopAtEndSec;
+        $("status").textContent = `指定回数（${limit}回）のリピート完了`;
+        return;
+      }
+
+      isLoopTransitioning = true;
+
+      const resumeAtTarget = async () => {
+        audio.currentTime = targetSec;
+        try {
+          await audio.play();
+          applySpeed();
+          isLoopTransitioning = false;
+          $("status").textContent = "再生中";
+        } catch (e) {
+          isLoopTransitioning = false;
+          syncYoyoIcon(false);
+          $("status").textContent = "再生エラー: " + e.message;
+        }
+      };
+
+      const intervalSec = clampIntervalSec($("repeatIntervalSec").value);
+
+      audio.pause();
+      syncYoyoIcon(false);
+      if (intervalSec > 0) {
+        startIntervalWait(intervalSec, resumeAtTarget);
+      } else {
+        resumeAtTarget();
+      }
+    }
+
+    audio.addEventListener("playing", () => {
+      isWaitingInterval = false;
+      pausedDuringInterval = false;
+      isLoopTransitioning = false;
+      syncYoyoIcon(!isWaitingDelay);
+      if (!isWaitingDelay) {
+        $("status").textContent = "再生中";
+      }
+    });
+
+    audio.addEventListener("pause", () => {
+      syncYoyoIcon(false);
+    });
+
+    $("bypassDelayBtn").onclick = () => {
+      delayBypassed = !delayBypassed;
+      updateBypassButton();
+
+      if (delayBypassed) {
+        const wasWaiting = isWaitingDelay || pausedDuringCountdown;
+        clearDelayTimer();
+        pausedDuringCountdown = false;
+        onDelayComplete = null;
+        remainingDelay = 0;
+
+        if (wasWaiting) {
+          $("status").textContent = "全遅延解除 ON（待機キャンセル・設定値は保持）";
+        } else if (!audio.paused) {
+          $("status").textContent = "再生中（全遅延解除 ON・設定値は保持）";
+        } else {
+          $("status").textContent = "全遅延解除 ON（設定値は保持）";
+        }
+      } else {
+        if (!audio.paused) {
+          $("status").textContent = "再生中（全遅延解除 OFF）";
+        } else {
+          $("status").textContent = `全遅延解除 OFF（${clampDelay($("delaySec").value)}秒で待機）`;
+        }
+      }
+    };
+
+    $("abLoopBtn").onclick = () => {
+      abLoopEnabled = !abLoopEnabled;
+      updateAbLoopButton();
+      updateLoopInfo();
+
+      if (abLoopEnabled && !getActiveRegion()) {
+        $("status").textContent = "ABループ: ON（保存済み区間を選択してください）";
+      } else {
+        $("status").textContent = abLoopEnabled ? "ABループ: ON" : "ABループ: OFF";
+      }
+    };
+
+    $("repeatCount").onchange = () => {
+      $("repeatCount").value = String(clampRepeatCount($("repeatCount").value));
+      updateLoopInfo();
+    };
+
+    $("repeatIntervalSec").onchange = () => {
+      $("repeatIntervalSec").value = String(clampIntervalSec($("repeatIntervalSec").value));
+      updateLoopInfo();
+    };
+
+    audio.addEventListener("ended", () => {
+      syncYoyoIcon(false);
+      if (isWaitingDelay || isWaitingInterval || pausedDuringInterval || isLoopTransitioning) return;
+
+      const activeAb = abLoopEnabled && getActiveRegion();
+      if (!activeAb && Number.isFinite(audio.duration) && audio.duration >= 3) {
+        addGoalCount(1, "曲完走 +1");
+      }
+
+      const limit = clampRepeatCount($("repeatCount").value);
+      if (limit > 0) {
+        triggerRepeatTurn(0, audio.duration);
+      } else {
+        $("status").textContent = "再生終了";
+      }
+    });
+
+    $("goalTargetInput").onchange = () => {
+      goalState.target = clampGoalTarget($("goalTargetInput").value);
+      goalState.baselineDate = getTodayKey();
+      saveGoalState();
+      renderGoal();
+      $("status").textContent = `目標を ${goalState.target}回 に設定（基準日: ${goalState.baselineDate}）`;
+    };
+
+    $("goalDeadlineInput").onchange = () => {
+      const val = $("goalDeadlineInput").value;
+      goalState.deadlineDate = /^\d{4}-\d{2}-\d{2}$/.test(val) ? val : "";
+      goalState.baselineDate = getTodayKey();
+      saveGoalState();
+      renderGoal();
+      $("status").textContent = goalState.deadlineDate
+        ? `達成日を ${goalState.deadlineDate} に設定（基準日: ${goalState.baselineDate}）`
+        : "達成日をクリアしました";
+    };
+
+    $("goalPlusBtn").onclick = () => addGoalCount(1, "手動 +1");
+    $("goalUndoBtn").onclick = () => {
+      if (goalState.lastDelta === 0) return;
+      const delta = goalState.lastDelta;
+      const dateKey = goalState.lastDate || getTodayKey();
+      goalState.total = Math.max(0, goalState.total - delta);
+      goalState.daily[dateKey] = Math.max(0, (Number(goalState.daily[dateKey]) || 0) - delta);
+      goalState.lastDelta = 0;
+      goalState.lastDate = null;
+      saveGoalState();
+      renderGoal();
+      $("status").textContent = "直前のカウントを取り消しました";
+    };
+    $("goalResetBtn").onclick = () => {
+      if (!window.confirm("練習カウントをリセットしますか？")) return;
+      goalState.total = 0;
+      goalState.daily = {};
+      goalState.lastDelta = 0;
+      goalState.lastDate = null;
+      saveGoalState();
+      renderGoal();
+      $("status").textContent = "練習カウントをリセットしました";
+    };
+
+    $("fileInput").onchange = async () => {
+      const f = $("fileInput").files && $("fileInput").files[0];
+      if (!f) return;
+      loadAudioBlob(f.name, f.size, f, false);
+      const record = { name: f.name, size: f.size, blob: f };
+      cachedLastTrack = record;
+      updateRestoreButton();
+      await saveTrackToDb(record);
+    };
+
+    $("restoreLastBtn").onclick = async () => {
+      const rec = cachedLastTrack || await loadTrackFromDb();
+      if (!rec || !rec.blob) {
+        $("status").textContent = "復元できる前回の曲がありません";
+        return;
+      }
+      cachedLastTrack = rec;
+      loadAudioBlob(rec.name, rec.size, rec.blob, true);
+    };
+
+    $("clearCacheBtn").onclick = async () => {
+      await clearTrackFromDb();
+      cachedLastTrack = null;
+      updateRestoreButton();
+      $("status").textContent = "保存済み音源キャッシュを削除しました";
+    };
+
+    $("speedRate").oninput = applySpeed;
+    $("resetSpeedBtn").onclick = () => { $("speedRate").value = "1.00"; applySpeed(); };
+    $("preservePitch").onchange = applySpeed;
+
+    $("setInBtn").onclick = () => { draftIn = roundTenths(audio.currentTime); updateDraftInfo(); };
+    $("setOutBtn").onclick = () => { draftOut = roundTenths(audio.currentTime); updateDraftInfo(); };
+
+    $("addRegionBtn").onclick = () => {
+      if (draftIn === null || draftOut === null || draftOut <= draftIn) {
+        $("status").textContent = "OutはInより大きい位置で設定してください";
+        return;
+      }
+      const typed = $("regionName").value.trim();
+      const name = typed || `区間${regions.length + 1}`;
+      const id = Date.now() + Math.random();
+      regions.push({ id, name, inSec: roundTenths(draftIn), outSec: roundTenths(draftOut) });
+      activeRegionId = id;
+      $("regionName").value = "";
+      saveRegionsForTrack();
+      renderRegions();
+      $("status").textContent = `「${name}」を保存: ${draftIn.toFixed(1)}s 〜 ${draftOut.toFixed(1)}s`;
+    };
+
+    $("playBtn").onclick = () => {
+      if (!audio.src) {
+        $("status").textContent = "先に音源ファイルを選んでください";
+        return;
+      }
+      resetLoopTransitionState();
+      completedLoopTurns = 0;
+      updateLoopInfo();
+
+      audio.pause();
+      syncYoyoIcon(false);
+      const region = getActiveRegion();
+      const startSec = (abLoopEnabled && region) ? region.inSec : 0;
+      audio.currentTime = startSec;
+      applySpeed();
+
+      startDelay($("delaySec").value, async () => {
+        audio.currentTime = startSec;
+        try {
+          await audio.play();
+          applySpeed();
+          $("status").textContent = "再生中";
+        } catch (e) {
+          syncYoyoIcon(false);
+          $("status").textContent = "再生エラー: " + e.message;
+        }
+      });
+    };
+
+    $("pauseBtn").onclick = () => {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+        pausedDuringCountdown = true;
+        syncYoyoIcon(false);
+        $("status").textContent = `一時停止中（残り ${remainingDelay} 秒）`;
+        return;
+      }
+      if (pausedDuringCountdown) {
+        startDelay(remainingDelay, onDelayComplete || (async () => {
+          await audio.play();
+          applySpeed();
+          $("status").textContent = "再生中";
+        }));
+        return;
+      }
+      if (intervalTimer) {
+        clearInterval(intervalTimer);
+        intervalTimer = null;
+        pausedDuringInterval = true;
+        syncYoyoIcon(false);
+        $("status").textContent = `一時停止中（次ループまで ${remainingIntervalSec.toFixed(1)} 秒）`;
+        return;
+      }
+      if (pausedDuringInterval) {
+        startIntervalWait(remainingIntervalSec, onIntervalComplete || (async () => {
+          await audio.play();
+          applySpeed();
+          $("status").textContent = "再生中";
+        }));
+        return;
+      }
+      if (!audio.src) return;
+      if (audio.paused) {
+        audio.play().then(() => {
+          applySpeed();
+          $("status").textContent = "再生中";
+        });
+      } else {
+        audio.pause();
+        $("status").textContent = "一時停止中";
+      }
+    };
+
+    $("stopBtn").onclick = () => {
+      resetLoopTransitionState();
+      completedLoopTurns = 0;
+      updateLoopInfo();
+      audio.pause();
+      audio.currentTime = 0;
+      syncYoyoIcon(false);
+      $("status").textContent = "停止中";
+    };
+
+    setInterval(() => {
+      const cur = Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
+      $("posInfo").textContent = "現在位置: " + cur.toFixed(1) + "s";
+
+      const region = getActiveRegion();
+      const abActive = abLoopEnabled && region;
+      if (abActive && Number.isFinite(region.outSec)) {
+        const rem = Math.max(0, region.outSec - cur);
+        $("remainInfo").textContent = "残り " + rem.toFixed(1) + "s";
+      } else if (Number.isFinite(audio.duration) && audio.duration > 0) {
+        const rem = Math.max(0, audio.duration - cur);
+        $("remainInfo").textContent = "残り " + rem.toFixed(1) + "s";
+      } else {
+        $("remainInfo").textContent = "残り -.-s";
+      }
+
+      if (!abActive || isWaitingDelay || isWaitingInterval || pausedDuringInterval || isLoopTransitioning || audio.paused) return;
+      if (audio.currentTime >= region.outSec) {
+        triggerRepeatTurn(region.inSec, region.outSec);
+      }
+    }, 80);
+
+    loadGoalState();
+    renderGoal();
+    updateBypassButton();
+    updateAbLoopButton();
+    updateLoopInfo();
+    applySpeed();
+    updateDraftInfo();
+    renderRegions();
+
+    loadTrackFromDb().then(rec => {
+      cachedLastTrack = rec;
+      updateRestoreButton();
+    });
+  </script>
+</body>
+</html>
