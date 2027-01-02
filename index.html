@@ -893,6 +893,107 @@
       color: var(--text-dim);
     }
 
+    /* Mirror (front camera) */
+    .mirror-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .mirror-row .section-label {
+      margin-bottom: 0;
+    }
+
+    #mirrorMsg:not(:empty) {
+      margin-top: 8px;
+    }
+
+    .mirror-view {
+      position: fixed;
+      inset: 0;
+      z-index: 15;
+      background: #000;
+    }
+
+    .mirror-view[hidden] {
+      display: none;
+    }
+
+    .mirror-view video,
+    .mirror-view canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      transform: scaleX(-1);
+    }
+
+    .mirror-view:not(.delayed) canvas,
+    .mirror-view.delayed video {
+      opacity: 0;
+    }
+
+    .mirror-delay {
+      position: absolute;
+      top: calc(12px + env(safe-area-inset-top));
+      left: calc(12px + env(safe-area-inset-left));
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 42px;
+      padding: 4px 6px 4px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: rgba(16, 18, 24, 0.82);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .mirror-delay select {
+      min-height: 32px;
+      padding: 2px 6px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .mirror-wait {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 14px;
+      text-align: center;
+      font-size: 15px;
+      font-weight: 700;
+      text-shadow: 0 0 6px #000, 0 0 2px #000;
+      pointer-events: none;
+    }
+
+    .mirror-close {
+      position: absolute;
+      top: calc(12px + env(safe-area-inset-top));
+      right: calc(12px + env(safe-area-inset-right));
+      background: rgba(16, 18, 24, 0.82);
+    }
+
+    .mirror-count {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      font-size: min(46vw, 46vh);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: #fff;
+      text-shadow: 0 0 24px rgba(0, 0, 0, 0.85);
+      pointer-events: none;
+    }
+
     /* Fixed Bottom Transport + Status Bar */
     .transport-bar {
       position: fixed;
@@ -1152,6 +1253,15 @@
       </div>
     </section>
 
+    <!-- Mirror Card -->
+    <section class="card card-slim" aria-label="ミラー">
+      <div class="mirror-row">
+        <div class="section-label"><span class="dot cyan"></span>ミラー <span class="section-sub">front camera</span></div>
+        <button id="mirrorOpenBtn" type="button" class="btn-cyan-outline">内カメラで自分を映す</button>
+      </div>
+      <div id="mirrorMsg" class="mono" role="status"></div>
+    </section>
+
     <!-- Monster Evolution Card -->
     <section class="card card-slim pet-card" aria-label="パートナー育成">
       <div class="section-label" style="margin-bottom:8px"><span class="dot gold"></span>パートナー育成 <span class="section-sub">evolution</span></div>
@@ -1208,6 +1318,15 @@
       <div id="goalMilestones" class="goal-milestones"></div>
     </section>
   </main>
+
+  <div id="mirrorView" class="mirror-view" hidden>
+    <video id="mirrorVideo" autoplay muted playsinline></video>
+    <canvas id="mirrorCanvas" aria-hidden="true"></canvas>
+    <div id="mirrorWait" class="mirror-wait"></div>
+    <label class="mirror-delay">映像の遅れ <select id="mirrorDelay"></select></label>
+    <div id="mirrorCount" class="mirror-count" aria-hidden="true"></div>
+    <button id="mirrorCloseBtn" type="button" class="mirror-close">ミラーを閉じる</button>
+  </div>
 
   <!-- Fixed Transport + Status Bar -->
   <nav class="transport-bar" aria-label="再生コントロールと再生状況">
@@ -4079,12 +4198,26 @@
       $("status").textContent = `「${name}」を保存: ${draftIn.toFixed(1)}s 〜 ${draftOut.toFixed(1)}s`;
     };
 
+    // iPhoneのSafariは、タップの瞬間に再生を始めた音声しか後から鳴らせない。
+    // 遅延のカウントダウン後に鳴らせるよう、タップ中に無音で一度だけ再生して許可を得る
+    let audioUnlocked = false;
+    function unlockAudio() {
+      if (audioUnlocked) return;
+      audioUnlocked = true;
+      audio.muted = true;
+      const attempt = audio.play();
+      audio.pause();
+      audio.muted = false;
+      if (attempt) attempt.catch(() => {});
+    }
+
     $("playBtn").onclick = () => {
       if (!audio.src) {
         $("status").textContent = "先に音源ファイルを選んでください";
         return;
       }
       resetLoopTransitionState();
+      unlockAudio();
       completedLoopTurns = 0;
       updateLoopInfo();
 
@@ -4184,6 +4317,188 @@
         triggerRepeatTurn(region.inSec, region.outSec);
       }
     }, 80);
+
+    // ---- ミラー。映像は画面に映すだけで、保存も送信もしない
+    let mirrorStream = null;
+    let mirrorWanted = false;
+    let wakeLock = null;
+
+    // ---- 映像の遅延。コマをJPEGで端末のメモリにため、指定秒数たってから描く
+    const MIRROR_MAX_DELAY = 30;
+    const MIRROR_FRAME_MS = 1000 / 30;
+    const MIRROR_MAX_EDGE = 720;
+    const captureCanvas = document.createElement("canvas");
+    let mirrorFrames = [];      // { time, blob } を古い順に
+    let mirrorRun = 0;          // ためた映像を捨てるたびに増やし、処理中のコマを無効にする
+    let mirrorTick = null;
+    let lastCaptureAt = 0;
+    let capturing = false;
+    let drawing = false;
+    let mirrorShownTime = 0;
+
+    for (let sec = 0; sec <= MIRROR_MAX_DELAY; sec++) {
+      $("mirrorDelay").add(new Option(sec ? `${sec}秒` : "なし", String(sec)));
+    }
+
+    function resetMirrorBuffer() {
+      mirrorRun += 1;
+      mirrorFrames = [];
+      capturing = false;
+      drawing = false;
+      mirrorShownTime = 0;
+      $("mirrorView").classList.remove("delayed");
+      $("mirrorWait").textContent = "";
+    }
+
+    function captureMirrorFrame(now) {
+      const video = $("mirrorVideo");
+      if (capturing || !video.videoWidth || now - lastCaptureAt < MIRROR_FRAME_MS - 4) return;
+      const scale = Math.min(1, MIRROR_MAX_EDGE / Math.max(video.videoWidth, video.videoHeight));
+      const w = Math.round(video.videoWidth * scale);
+      const hgt = Math.round(video.videoHeight * scale);
+      if (captureCanvas.width !== w || captureCanvas.height !== hgt) {
+        captureCanvas.width = w;
+        captureCanvas.height = hgt;
+      }
+      captureCanvas.getContext("2d").drawImage(video, 0, 0, w, hgt);
+      lastCaptureAt = now;
+      capturing = true;
+      const run = mirrorRun;
+      captureCanvas.toBlob(blob => {
+        if (run !== mirrorRun) return;
+        capturing = false;
+        if (blob) mirrorFrames.push({ time: now, blob });
+      }, "image/jpeg", 0.72);
+    }
+
+    async function drawMirrorFrame(target) {
+      let index = -1;
+      while (index + 1 < mirrorFrames.length && mirrorFrames[index + 1].time <= target) index += 1;
+      if (index < 0 || drawing) return;
+      const frame = mirrorFrames[index];
+      mirrorFrames.splice(0, index + 1);
+      drawing = true;
+      const run = mirrorRun;
+      try {
+        const bitmap = await createImageBitmap(frame.blob);
+        if (run === mirrorRun) {
+          const canvas = $("mirrorCanvas");
+          if (canvas.width !== bitmap.width || canvas.height !== bitmap.height) {
+            canvas.width = bitmap.width;
+            canvas.height = bitmap.height;
+          }
+          canvas.getContext("2d").drawImage(bitmap, 0, 0);
+          mirrorShownTime = frame.time;
+          $("mirrorView").classList.add("delayed");
+          $("mirrorWait").textContent = "";
+        }
+        bitmap.close();
+      } catch (e) {
+        console.warn("Mirror frame failed:", e);
+      }
+      if (run === mirrorRun) drawing = false;
+    }
+
+    function runMirrorDelay() {
+      cancelAnimationFrame(mirrorTick);
+      resetMirrorBuffer();
+      const delayMs = Number($("mirrorDelay").value) * 1000;
+      if (!mirrorStream || !delayMs) return;
+      const startedAt = performance.now();
+      const tick = () => {
+        const now = performance.now();
+        captureMirrorFrame(now);
+        drawMirrorFrame(now - delayMs);
+        if (!mirrorShownTime) {
+          const left = Math.max(1, Math.ceil((startedAt + delayMs - now) / 1000));
+          $("mirrorWait").textContent = `あと${left}秒で、${delayMs / 1000}秒前の映像に切りかわります`;
+        }
+        mirrorTick = requestAnimationFrame(tick);
+      };
+      tick();
+    }
+
+    $("mirrorDelay").onchange = runMirrorDelay;
+
+    async function keepScreenOn() {
+      try {
+        const lock = await navigator.wakeLock.request("screen");
+        if (mirrorWanted) wakeLock = lock;
+        else lock.release();
+      } catch (e) {
+        // 非対応の端末では、端末側の自動ロック設定に従う
+      }
+    }
+
+    function fitMirror() {
+      // 下の再生バーに映像が隠れないようにする
+      $("mirrorView").style.bottom = document.querySelector(".transport-bar").offsetHeight + "px";
+    }
+
+    function closeMirror(message = "") {
+      mirrorWanted = false;
+      if (mirrorStream) mirrorStream.getTracks().forEach(track => track.stop());
+      mirrorStream = null;
+      runMirrorDelay();
+      $("mirrorVideo").srcObject = null;
+      $("mirrorView").hidden = true;
+      document.body.style.overflow = "";
+      if (wakeLock) wakeLock.release().catch(() => {});
+      wakeLock = null;
+      $("mirrorOpenBtn").disabled = false;
+      $("mirrorMsg").textContent = message;
+    }
+
+    async function openMirror() {
+      if (mirrorWanted) return;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        $("mirrorMsg").textContent = "この開き方ではカメラを使えません。https のページをSafariやChromeで開いてください";
+        return;
+      }
+      mirrorWanted = true;
+      $("mirrorOpenBtn").disabled = true;
+      $("mirrorMsg").textContent = "カメラを準備中...";
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } }
+        });
+        mirrorStream = stream;
+        stream.getVideoTracks()[0].addEventListener("ended", () => {
+          if (mirrorStream === stream) closeMirror("カメラが止まりました。もう一度ボタンを押してください");
+        });
+        fitMirror();
+        $("mirrorView").hidden = false;
+        document.body.style.overflow = "hidden";
+        $("mirrorMsg").textContent = "";
+        $("mirrorVideo").srcObject = stream;
+        $("mirrorVideo").play().catch(() => {});
+        runMirrorDelay();
+        keepScreenOn();
+      } catch (e) {
+        const messages = {
+          NotAllowedError: "カメラが許可されていません。ブラウザの設定でカメラを許可してください",
+          NotFoundError: "カメラが見つかりません",
+          NotReadableError: "カメラを使えません。ほかのアプリがカメラを使っていないか確認してください"
+        };
+        closeMirror(messages[e.name] || "カメラを開けませんでした: " + e.message);
+      }
+    }
+
+    $("mirrorOpenBtn").onclick = openMirror;
+    $("mirrorCloseBtn").onclick = () => closeMirror();
+    window.addEventListener("resize", fitMirror);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState !== "visible" || !mirrorStream) return;
+      $("mirrorVideo").play().catch(() => {});
+      runMirrorDelay();
+      keepScreenOn();
+    });
+
+    // 離れた場所からも見えるよう、遅延のカウントダウンを大きく重ねる
+    setInterval(() => {
+      if (mirrorStream) $("mirrorCount").textContent = isWaitingDelay ? String(remainingDelay) : "";
+    }, 100);
 
     loadGoalState();
     syncBranch();
